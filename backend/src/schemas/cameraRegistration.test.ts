@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { cameraRegistrationDraftSchema } from "./cameraRegistration.js";
+
+const floor = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+];
+
+function draft(bins: unknown[]) {
+  return {
+    schemaVersion: 2,
+    referenceMediaId: "reference-1",
+    sourceWidth: 1280,
+    sourceHeight: 720,
+    walkableFloorPolygon: floor,
+    bins,
+    quality: {},
+  };
+}
+
+describe("camera registration bin geometry", () => {
+  it("preserves the original video source needed to restore video behavior", () => {
+    const result = cameraRegistrationDraftSchema.parse({
+      ...draft([]),
+      referenceSource: {
+        type: "video",
+        mediaId: "video-source-1",
+        capturedFrameTimeSeconds: 2.25,
+      },
+    });
+
+    expect(result.referenceSource).toEqual({
+      type: "video",
+      mediaId: "video-source-1",
+      capturedFrameTimeSeconds: 2.25,
+    });
+  });
+
+  it("accepts a camera view without registered bins", () => {
+    expect(cameraRegistrationDraftSchema.parse(draft([])).bins).toEqual([]);
+  });
+
+  it("still rejects an invalid bin when an operator supplies one", () => {
+    expect(() => cameraRegistrationDraftSchema.parse(draft([{
+      binId: "bin-1",
+      displayName: "Entrance bin",
+      binType: "unknown",
+      binPolygon: [{ x: 0.1, y: 0.1 }, { x: 0.1, y: 0.1 }, { x: 0.1, y: 0.1 }],
+    }]))).toThrow();
+  });
+});
